@@ -1,13 +1,158 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
   output   = "../app/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+model User {
+  id               String          @id @default(cuid())
+  email            String          @unique
+  name             String?
+  avatarUrl        String?
+  plan             Plan            @default(FREE)
+  stripeCustomerId String?
+  createdAt        DateTime        @default(now())
+  socialAccounts   SocialAccount[]
+  posts            Post[]
+  autoReplies      AutoReply[]
+  videoSeries      VideoSeries[]
+}
+
+model SocialAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform     Platform
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  accountName  String
+  accountId    String
+  avatarUrl    String?
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId, platform])
+  @@index([userId])
+}
+
+model Post {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content         String
+  mediaUrls       String[]
+  platforms       Platform[]
+  scheduledAt     DateTime?
+  publishedAt     DateTime?
+  status          PostStatus @default(DRAFT)
+  jobId           String?
+  platformPostIds Json?
+  createdAt       DateTime   @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@index([scheduledAt])
+}
+
+model AutoReply {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform      Platform
+  triggerType   AutoReplyTrigger
+  keywords      String[]
+  replyTemplate String
+  useAI         Boolean          @default(false)
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+
+  @@index([userId])
+}
+
+model VideoSeries {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  niche            String
+  voiceId          String
+  voiceLocale      String         @default("en-US")
+  videoStyle       VideoStyle     @default(TALKING_HEAD)
+  captionStyle     String         @default("bold_white")
+  avatarId         String?
+  publishPlatforms Platform[]
+  videoDuration    Int            @default(60)
+  autoPublish      Boolean        @default(false)
+  episodes         VideoEpisode[]
+  createdAt        DateTime       @default(now())
+
+  @@index([userId])
+}
+
+model VideoEpisode {
+  id              String      @id @default(cuid())
+  seriesId        String
+  series          VideoSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  episodeNumber   Int
+  title           String
+  script          String
+  audioUrl        String?
+  videoUrl        String?
+  status          VideoStatus @default(PENDING)
+  jobId           String?
+  publishedAt     DateTime?
+  platformPostIds Json?
+  createdAt       DateTime    @default(now())
+
+  @@index([seriesId])
+}
+
+enum Platform {
+  INSTAGRAM
+  YOUTUBE
+  TIKTOK
+  FACEBOOK
+  LINKEDIN
+  TWITTER
+  PINTEREST
+  DISCORD
+  SLACK
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PRO
+  AGENCY
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum AutoReplyTrigger {
+  KEYWORD
+  COMMENT_ON_POST
+  ALL_COMMENTS
+}
+
+enum VideoStyle {
+  TALKING_HEAD
+  SLIDESHOW
+  BROLL_VOICEOVER
+  AVATAR
+}
+
+enum VideoStatus {
+  PENDING
+  SCRIPT_READY
+  RENDERING
+  DONE
+  FAILED
 }
